@@ -8,6 +8,9 @@ from unittest.mock import patch
 
 import pytest
 from homeassistant.components.recorder import Recorder
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from eversource_api import EversourceError
 from eversource_api._parse import parse_accounts, parse_usage
@@ -69,10 +72,54 @@ class FakeClient:
 
 @pytest.fixture
 def fake_client() -> Generator[FakeClient]:
-    """Patch create_client in the flow so that it returns one fake."""
+    """Patch create_client in the integration and in the flow with one fake."""
     client = FakeClient()
     with (
         patch("custom_components.eversource.config_flow.create_client", return_value=client),
-        patch("custom_components.eversource.async_setup_entry", return_value=True),
+        patch("custom_components.eversource.create_client", return_value=client),
     ):
         yield client
+
+
+@pytest.fixture
+def no_setup() -> Generator[None]:
+    """Do not set up the entries that a flow creates."""
+    with patch("custom_components.eversource.async_setup_entry", return_value=True):
+        yield
+
+
+ENTRY_DATA = {
+    "username": "me@example.com",
+    "password": "s3cret-pw",
+    "totp_secret": "JBSWY3DPEHPK3PXP",
+    "account": 51000000001,
+    "town_id": "id-ma",
+    "town_name": "Boston, MA",
+    "rate_class": "R1",
+    "area": "Greater Boston",
+}
+
+
+def make_entry(hass: HomeAssistant, **changes: Any) -> MockConfigEntry:
+    """Add an entry for the account of the fixtures."""
+    entry = MockConfigEntry(
+        domain="eversource",
+        unique_id="51000000001",
+        title="Eversource 51000000001",
+        data=ENTRY_DATA | changes,
+    )
+    entry.add_to_hass(hass)
+    return entry
+
+
+async def setup_entry(hass: HomeAssistant, entry: MockConfigEntry) -> MockConfigEntry:
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+def sensor_id(hass: HomeAssistant, key: str) -> str:
+    """The entity ID of a sensor of the fixture account."""
+    entity_id = er.async_get(hass).async_get_entity_id("sensor", "eversource", f"51000000001_{key}")
+    assert entity_id is not None
+    return entity_id

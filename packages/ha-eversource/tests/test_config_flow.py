@@ -20,6 +20,8 @@ from eversource_api import (
 )
 from eversource_api.models import Town
 
+pytestmark = pytest.mark.usefixtures("no_setup")
+
 AREA = "Greater Boston, Cambridge and South Shore"
 EXPECTED_DATA = {
     "username": "me@example.com",
