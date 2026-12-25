@@ -10,7 +10,7 @@ from dataclasses import dataclass
 import aiohttp
 from yarl import URL
 
-from .exceptions import AuthenticationError, MfaRequiredError
+from .exceptions import AuthenticationError, CredentialsRejectedError, MfaRequiredError
 
 DEFAULT_USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -66,6 +66,14 @@ class OktaAuth:
                 await self._sign_in()
             return self._token
 
+    @property
+    def rejection(self) -> AuthenticationError | None:
+        """The stored rejection, or None. Network failures are not stored."""
+        if self._rejection is None:
+            return None
+        error, message = self._rejection
+        return error(message)
+
     def invalidate(self) -> None:
         self._token = None
 
@@ -106,7 +114,7 @@ class OktaAuth:
         ) as response:
             if response.status in (401, 403):
                 raise self._reject(
-                    AuthenticationError,
+                    CredentialsRejectedError,
                     f"sign-in failed with status {response.status}. "
                     "Make sure that the username and password are correct",
                 )
@@ -119,7 +127,7 @@ class OktaAuth:
             )
         if status != "SUCCESS" or not body.get("sessionToken"):
             raise self._reject(
-                AuthenticationError, f"sign-in was not successful: status {status}"
+                CredentialsRejectedError, f"sign-in was not successful: status {status}"
             )
         return body["sessionToken"]
 

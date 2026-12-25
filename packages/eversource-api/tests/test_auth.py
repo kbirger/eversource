@@ -10,7 +10,11 @@ from aioresponses import aioresponses
 from yarl import URL
 
 from eversource_api.auth import OktaAuth, OktaConfig
-from eversource_api.exceptions import AuthenticationError, MfaRequiredError
+from eversource_api.exceptions import (
+    AuthenticationError,
+    CredentialsRejectedError,
+    MfaRequiredError,
+)
 
 AUTHN = "https://eversource-external.okta.com/api/v1/authn"
 ISSUER = "https://eversource-external.okta.com/oauth2/ausrjxam6icWYMIj41t7"
@@ -180,3 +184,47 @@ async def test_temporary_failures_can_be_tried_again(mocked, auth, status):
     with pytest.raises(AuthenticationError):
         await auth.access_token()
     assert await auth.access_token() == "tok-1"
+
+
+async def test_a_401_raises_credentials_rejected_and_the_second_call_sends_nothing(mocked, auth):
+    mocked.post(AUTHN, status=401, payload={"errorCode": "E0000004"}, repeat=True)
+    for _ in range(2):
+        with pytest.raises(CredentialsRejectedError):
+            await auth.access_token()
+    assert len(calls(mocked, "POST", "/authn")) == 1
+    assert isinstance(auth.rejection, CredentialsRejectedError)
+
+
+async def test_a_locked_out_status_raises_credentials_rejected(mocked, auth):
+    mocked.post(AUTHN, payload={"status": "LOCKED_OUT"})
+    with pytest.raises(CredentialsRejectedError, match="LOCKED_OUT"):
+        await auth.access_token()
+    assert isinstance(auth.rejection, CredentialsRejectedError)
+
+
+async def test_mfa_is_not_a_rejected_password(mocked, auth):
+    mocked.post(AUTHN, payload={"status": "MFA_REQUIRED"})
+    with pytest.raises(MfaRequiredError) as caught:
+        await auth.access_token()
+    assert not isinstance(caught.value, CredentialsRejectedError)
+    assert isinstance(auth.rejection, MfaRequiredError)
+    assert not isinstance(auth.rejection, CredentialsRejectedError)
+
+
+async def test_there_is_no_rejection_before_or_after_a_good_sign_in(mocked, auth):
+    assert auth.rejection is None
+    mock_success(mocked)
+    await auth.access_token()
+    assert auth.rejection is None
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [{"status": 503}, {"exception": aiohttp.ClientConnectionError("down")}],
+)
+async def test_temporary_failures_are_not_a_rejection(mocked, auth, reply):
+    mocked.post(AUTHN, **reply)
+    with pytest.raises(AuthenticationError) as caught:
+        await auth.access_token()
+    assert not isinstance(caught.value, CredentialsRejectedError)
+    assert auth.rejection is None

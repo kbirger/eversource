@@ -19,6 +19,8 @@ def load():
 class StubAuth:
     """Stands in for OktaAuth: a new token after each invalidate()."""
 
+    rejection = None
+
     def __init__(self):
         self.number = 1
         self.invalidated = 0

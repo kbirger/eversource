@@ -36,6 +36,17 @@ asyncio.run(main())
 
 Every error that the package raises on purpose is a subclass of `EversourceError`.
 
+`CredentialsRejectedError` is a subclass of `AuthenticationError`.
+The client raises it after Okta rejects the username, the password, or the account status.
+A network failure raises `AuthenticationError` and not the subclass.
+`MfaRequiredError` is not a `CredentialsRejectedError`.
+After a rejection, the client does not try the same credentials again.
+
+If a cache directory is set and old data exists, a failed sign-in does not raise.
+The client returns the old data instead.
+In that case `client.sign_in_rejection` holds the rejection, or `None` if there is none.
+Cache files are read and written in a worker thread, so they do not block the event loop.
+
 ## Command-line use
 
 ```bash

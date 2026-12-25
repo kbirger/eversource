@@ -1,5 +1,6 @@
 """The public entry point."""
 
+import asyncio
 import json
 import logging
 from collections.abc import Awaitable, Callable
@@ -15,7 +16,13 @@ from . import rates
 from ._cache import FileCache
 from ._parse import parse_accounts, parse_usage
 from .auth import DEFAULT_USER_AGENT, OktaAuth
-from .exceptions import ApiError, ConfigurationError, EversourceError, ParseError
+from .exceptions import (
+    ApiError,
+    AuthenticationError,
+    ConfigurationError,
+    EversourceError,
+    ParseError,
+)
 from .models import Account, DeliverySchedule, RateSummary, Town, UsageHistory
 from .tariff import parse_delivery_schedules
 
@@ -69,6 +76,11 @@ class EversourceClient:
     async def __aexit__(self, *exc_info) -> None:
         await self.close()
 
+    @property
+    def sign_in_rejection(self) -> AuthenticationError | None:
+        """The rejection from Okta, or None. Old cached data can hide the error."""
+        return self._auth.rejection
+
     async def close(self) -> None:
         if self._owns_session:
             await self._session.close()
@@ -113,7 +125,7 @@ class EversourceClient:
         if self._cache is None:
             return parse(await fetch()), None
         old = fetched_at = None
-        if entry := self._cache.read(key):
+        if entry := await asyncio.to_thread(self._cache.read, key):
             fetched_at, data = entry
             try:
                 old = parse(data)
@@ -137,7 +149,7 @@ class EversourceClient:
             )
             return old, fetched_at
         # Store only data that parsed, so a bad reply is never kept.
-        self._cache.write(key, _now(), data)
+        await asyncio.to_thread(self._cache.write, key, _now(), data)
         return value, None
 
     async def get_accounts(self) -> list[Account]:

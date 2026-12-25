@@ -2,15 +2,17 @@ import json
 import logging
 import re
 import stat
+import threading
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
 from conftest import StubAuth, calls
 
+from eversource_api import _cache
 from eversource_api import client as client_module
 from eversource_api.client import EversourceClient
-from eversource_api.exceptions import ParseError
+from eversource_api.exceptions import CredentialsRejectedError, ParseError
 
 SITE = "https://www.eversource.com"
 RATES = re.compile(r".*/electric-delivery-rates$")
@@ -153,3 +155,44 @@ async def test_without_a_cache_directory_every_run_fetches(site, clock):
     site.requests.clear()
     await summary(None)
     assert len(calls(site, "GET", "/billing/api/usage/usage")) == 1
+
+
+async def test_a_rejected_password_with_old_data_returns_it_and_reports_the_rejection(
+    site, clock, tmp_path
+):
+    await summary(tmp_path)
+    clock.now = START + timedelta(days=2)
+    site.clear()
+    site.post(
+        "https://eversource-external.okta.com/api/v1/authn",
+        status=401,
+        payload={"errorCode": "E0000004"},
+        repeat=True,
+    )
+    async with EversourceClient("user", "bad", cache_dir=tmp_path) as client:
+        assert client.sign_in_rejection is None
+        electric = (await client.get_accounts())[1]
+        history = await client.get_usage(electric)
+        assert history.stale_since is not None
+        assert isinstance(client.sign_in_rejection, CredentialsRejectedError)
+
+
+async def test_cache_files_are_read_and_written_off_the_event_loop(
+    site, clock, tmp_path, monkeypatch
+):
+    threads = []
+    read, write = _cache.FileCache.read, _cache.FileCache.write
+
+    def spy_read(self, key):
+        threads.append(threading.get_ident())
+        return read(self, key)
+
+    def spy_write(self, key, fetched_at, data):
+        threads.append(threading.get_ident())
+        return write(self, key, fetched_at, data)
+
+    monkeypatch.setattr(_cache.FileCache, "read", spy_read)
+    monkeypatch.setattr(_cache.FileCache, "write", spy_write)
+    await summary(tmp_path)
+    assert threads
+    assert threading.get_ident() not in threads

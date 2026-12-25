@@ -9,6 +9,10 @@ class AuthenticationError(EversourceError):
     """Sign-in failed."""
 
 
+class CredentialsRejectedError(AuthenticationError):
+    """Okta rejected the username, the password, or the account status."""
+
+
 class MfaRequiredError(AuthenticationError):
     """The account needs a second factor, which is not supported."""
 
