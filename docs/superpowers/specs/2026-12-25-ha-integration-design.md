@@ -46,7 +46,7 @@ The component makes the web requests in the Home Assistant process. There is no 
 - The coordinator updates every 6 hours. The library cache lasts 24 hours, so most updates make no request. An interval of 24 hours can skip a day.
 - The cache directory is `.storage/eversource/<entry_id>` in the configuration directory. If the user removes the entry, the component deletes the directory. Statistics stay.
 - If a refresh fails, the sensors keep the last good value. The cache also provides it after a restart.
-- `stale` is an attribute of the rate sensors.
+- The binary sensor `stale` is on if the values are old. All other sensors have the same value as the attribute `stale`.
 
 | Condition | Result |
 |---|---|

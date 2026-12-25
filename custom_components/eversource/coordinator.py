@@ -77,6 +77,13 @@ class EversourceCoordinator(DataUpdateCoordinator[EversourceData]):
         self.account_number: int = entry.data[CONF_ACCOUNT]
         self._imported_periods: tuple[BillingPeriod, ...] | None = None
 
+    @property
+    def stale(self) -> bool | None:
+        """Whether the values are old. None if there are no values."""
+        if self.data is None:
+            return None
+        return self.data.summary.stale or not self.last_update_success
+
     async def _async_update_data(self) -> EversourceData:
         data = self.config_entry.data
         try:

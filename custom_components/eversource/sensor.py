@@ -12,12 +12,10 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN
-from .coordinator import EversourceConfigEntry, EversourceCoordinator, EversourceData
+from .coordinator import EversourceConfigEntry, EversourceData
+from .entity import EversourceEntity
 
 PARALLEL_UPDATES = 0
 
@@ -66,30 +64,10 @@ async def async_setup_entry(
     async_add_entities(EversourceSensor(coordinator, d) for d in SENSORS)
 
 
-class EversourceSensor(CoordinatorEntity[EversourceCoordinator], SensorEntity):
+class EversourceSensor(EversourceEntity, SensorEntity):
     """One value of the coordinator."""
 
     entity_description: EversourceSensorDescription
-    _attr_has_entity_name = True
-
-    def __init__(
-        self, coordinator: EversourceCoordinator, description: EversourceSensorDescription
-    ) -> None:
-        super().__init__(coordinator)
-        self.entity_description = description
-        account = coordinator.account_number
-        self._attr_unique_id = f"{account}_{description.key}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, str(account))},
-            entry_type=DeviceEntryType.SERVICE,
-            manufacturer="Eversource",
-            name=f"Eversource {account}",
-        )
-
-    @property
-    def available(self) -> bool:
-        """Keep the last value after a failed update."""
-        return self.coordinator.data is not None
 
     @property
     def native_value(self) -> float | date | None:
@@ -98,8 +76,5 @@ class EversourceSensor(CoordinatorEntity[EversourceCoordinator], SensorEntity):
         return self.entity_description.value_fn(self.coordinator.data)
 
     @property
-    def extra_state_attributes(self) -> dict[str, Any] | None:
-        if self.entity_description.state_class is None or self.coordinator.data is None:
-            return None
-        stale = self.coordinator.data.summary.stale or not self.coordinator.last_update_success
-        return {"stale": stale}
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"stale": self.coordinator.stale}

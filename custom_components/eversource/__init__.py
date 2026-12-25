@@ -21,7 +21,7 @@ from .coordinator import (
     mfa_issue_id,
 )
 
-PLATFORMS = [Platform.SENSOR]
+PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR]
 
 _TIMEOUT = aiohttp.ClientTimeout(total=30)
 

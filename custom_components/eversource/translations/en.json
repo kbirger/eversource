@@ -112,6 +112,11 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "stale": {
+        "name": "Stale data"
+      }
+    },
     "sensor": {
       "supply_rate": {
         "name": "Supply rate"

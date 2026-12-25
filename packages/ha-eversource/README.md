@@ -37,7 +37,7 @@ If Eversource rejects the password, Home Assistant asks for a new one. It does n
 
 ## Sensors
 
-Each account has one device with four sensors.
+Each account has one device with five sensors.
 
 | Sensor | Unit | Meaning |
 |---|---|---|
@@ -45,9 +45,11 @@ Each account has one device with four sensors.
 | Delivery rate | USD/kWh | The delivery rate for your rate class, area, and season |
 | Total rate | USD/kWh | The supply rate plus the delivery rate |
 | Delivery rates end | date | The last day of the published delivery rates |
+| Stale data | on or off | On if the other sensors show old data |
 
-The rate sensors have an attribute `stale`.
-If the last update failed, or if the data comes from an old copy, the attribute is true.
+If the last update failed, if the data comes from an old copy, or if the delivery rates ended, Stale data is on.
+The other four sensors have the same value in the attribute `stale`, as true or false.
+Stale data is a diagnostic sensor, so Home Assistant shows it in the Diagnostic section of the device.
 If an update fails, the sensors keep the last good value.
 
 The total rate does not include the fixed monthly charge or the assistance discount.

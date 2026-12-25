@@ -40,7 +40,7 @@ async def test_the_rate_sensors_have_units_and_state_class(
     assert state.attributes["stale"] is False
     end = hass.states.get(sensor_id(hass, "delivery_rates_end"))
     assert end.attributes["device_class"] == "date"
-    assert "stale" not in end.attributes
+    assert end.attributes["stale"] is False
 
 
 async def test_one_service_device_with_stable_unique_ids(
@@ -56,7 +56,7 @@ async def test_one_service_device_with_stable_unique_ids(
     }
     assert unique_ids == {
         f"51000000001_{key}"
-        for key in ("supply_rate", "delivery_rate", "total_rate", "delivery_rates_end")
+        for key in ("supply_rate", "delivery_rate", "total_rate", "delivery_rates_end", "stale")
     }
     assert hass.states.get(sensor_id(hass, "total_rate")).name == "Eversource 51000000001 Total rate"
 
