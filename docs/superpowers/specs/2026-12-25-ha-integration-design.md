@@ -2,7 +2,7 @@
 
 ## Intent
 
-The owner wants an accurate electricity rate in Home Assistant, a sensor that changes when the rate changes, and billed usage in the Energy dashboard.
+The owner wants an accurate electricity rate in Home Assistant, a sensor that follows each rate change, and billed usage in the Energy dashboard.
 The owner uses a supply rate change as the signal to look for a new electricity supplier.
 
 ## Goals
@@ -28,7 +28,7 @@ The owner uses a supply rate change as the signal to look for a new electricity 
 
 ## Approaches
 
-1. One update that reads usage and delivery rates together, and uses the file cache of the library. The owner picked this. It has the least code. The owner does not need the delivery rate when sign-in fails.
+1. One update that reads usage and delivery rates together, and uses the file cache of the library. The owner picked this. It has the least code. The delivery rate alone does not help the owner.
 2. Two independent updates, each with its own stored values. More code. The delivery rate continues to update without sign-in, which does not help the owner.
 3. The second approach, with the cache removed from the library. This changes a command-line tool that works.
 
@@ -37,14 +37,14 @@ The component makes the web requests in the Home Assistant process. There is no 
 ## Library changes (`eversource-api` 0.2.0)
 
 - `CredentialsRejectedError`, a subclass of `AuthenticationError`, for a rejected username or password and for a bad account status. Network failures stay `AuthenticationError`.
-- `EversourceClient.sign_in_rejection` returns the stored rejection or `None`. The cache hides the exception when old data exists, so the component needs another way to see it.
+- `EversourceClient.sign_in_rejection` returns the stored rejection or `None`. If old data exists, the cache hides the exception, so the component needs another way to see it.
 - Cache files are read and written in a thread, because file access blocks the Home Assistant event loop.
 - The behavior of the command-line tool does not change.
 
 ## Updates
 
 - The coordinator updates every 6 hours. The library cache lasts 24 hours, so most updates make no request. An interval of 24 hours can skip a day.
-- The cache directory is `.storage/eversource/<entry_id>` in the configuration directory. The component deletes it when the entry is removed. Statistics stay.
+- The cache directory is `.storage/eversource/<entry_id>` in the configuration directory. If the user removes the entry, the component deletes the directory. Statistics stay.
 - If a refresh fails, the sensors keep the last good value. The cache also provides it after a restart.
 - `stale` is an attribute of the rate sensors.
 
@@ -52,7 +52,7 @@ The component makes the web requests in the Home Assistant process. There is no 
 |---|---|
 | Rejected credentials | Home Assistant asks for the password. Old values stay. No new attempt with the old password. |
 | Second factor required | Repair issue `mfa_required`. Old values stay. No password request. |
-| Delivery rates past their end date | Repair issue `delivery_rates_ended`, removed when new rates are read. |
+| Delivery rates past their end date | Repair issue `delivery_rates_ended`. New rates remove it. |
 | Other failure | Old values stay. Without old values, setup is tried again later. |
 
 ## Sensors
@@ -79,9 +79,9 @@ Rates are reported as floats, so that `0.2399000` and `0.2399` are the same stat
 ## Setup
 
 1. Username, password, and an optional authenticator secret. The form says that the secret is not used yet and that text, email, and phone codes are not supported.
-2. The account, if there is more than one open electric account.
+2. The account. With only one open electric account, setup skips this step.
 3. The town: a search text, then a choice.
-4. The rate class, then the area if the schedule lists areas.
+4. The rate class, then the area. Without areas in the schedule, setup skips the area.
 5. A result page with the last bill, the calculated amount, and the difference. The user can finish or go back to the rate class. A difference does not block setup.
 
 The unique ID is the billing account number.

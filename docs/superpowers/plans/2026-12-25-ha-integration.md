@@ -17,7 +17,7 @@
 - Library: `requires-python >=3.12`, version `0.2.0`. The command-line behavior does not change.
 - Component: domain `eversource`, code in `custom_components/eversource/`, tests in `packages/ha-eversource/tests/`.
 - No real account data in tests. Reuse the library fixtures.
-- Use the APIs of the installed Home Assistant version. Read its source in the virtual environment when unsure. Tests must show no deprecation warning from this component.
+- Use the APIs of the installed Home Assistant version. If you are not sure, read its source in the virtual environment. Tests must show no deprecation warning from this component.
 - Lint: `ruff check .` with the root `ruff.toml`. A component must not add its own ruff table.
 - Documents: short sentences, active voice, no contractions, no em-dashes, no emoji.
 
@@ -57,11 +57,11 @@
 **Files:**
 - Create: `custom_components/eversource/{__init__.py,const.py,config_flow.py,manifest.json}`, `custom_components/eversource/translations/en.json`, `hacs.json`
 - Create: `packages/ha-eversource/{pyproject.toml,.python-version,uv.lock}`, `packages/ha-eversource/tests/{conftest.py,test_config_flow.py}`
-- Modify: `ruff.toml` only if import sorting needs `custom_components` as first-party
+- Modify: `ruff.toml`, but only to make `custom_components` first-party for import sorting
 
 **Interfaces:**
 - Produces in `const.py`: `DOMAIN = "eversource"`, `CONF_TOTP_SECRET = "totp_secret"`, `CONF_ACCOUNT = "account"`, `CONF_TOWN_ID = "town_id"`, `CONF_TOWN_NAME = "town_name"`, `CONF_RATE_CLASS = "rate_class"`, `CONF_AREA = "area"`, `UPDATE_INTERVAL = timedelta(hours=6)`.
-- Entry data: `username`, `password`, `totp_secret` (absent if not given), `account` (int), `town_id`, `town_name`, `rate_class`, `area` (str or `None`). Unique ID: `str(account)`.
+- Entry data: `username`, `password`, `totp_secret` (optional key), `account` (int), `town_id`, `town_name`, `rate_class`, `area` (str or `None`). Unique ID: `str(account)`.
 - Produces in `__init__.py`: `create_client(hass, username, password, cache_dir: Path | None = None) -> EversourceClient`, with a session from `async_create_clientsession` and a total timeout of 30 seconds. Use a separate session for each client, because the cookies must not mix with other integrations.
 
 Decisions:
@@ -69,16 +69,18 @@ Decisions:
 - `hacs.json`: name `Eversource`, and the minimum Home Assistant version equal to the tested release.
 - The uv project uses Python 3.14, is not a package, and takes the library as an editable path source. Set the pytest `pythonpath` so that `custom_components` imports from the repository root.
 - The flow keeps one client without a cache, plus the accounts, usage, and schedules, so that each is read once.
-- Offer only open electric accounts. Abort with `no_electric_account` if there are none, and with `no_supply_rate` if the usage has no supply rate.
-- Steps: `user`, `account` (skip if one), `town_search`, `town` (skip if one result), `rate_class`, `area` (skip if none; options are the distinct component areas), `result`. `result` is a menu with `finish` and `rate_class`, and the placeholders `expected`, `actual`, `difference`, `start`, `end`. If there is no billing period, use a separate menu step `result_no_bill`. The calculation is the one in `cli._rates`: summarize on `period.end`, then `rates.compare_bill`.
+- Offer only open electric accounts. If there are none, abort with `no_electric_account`. If the usage has no supply rate, abort with `no_supply_rate`.
+- Steps in order: `user`, `account`, `town_search`, `town`, `rate_class`, `area`, `result`.
+- With one account, skip `account`. With one town result, skip `town`. Without areas, skip `area`. The area options are the distinct component areas.
+- `result` is a menu with `finish` and `rate_class`, and the placeholders `expected`, `actual`, `difference`, `start`, `end`. If there is no billing period, use a separate menu step `result_no_bill`. The calculation is the one in `cli._rates`: summarize on `period.end`, then `rates.compare_bill`.
 - Errors: `CredentialsRejectedError` to `invalid_auth`, `MfaRequiredError` to `mfa_required`, `ParseError` to `cannot_read`, other `EversourceError` to `cannot_connect`, no town to `no_towns`.
 - The TOTP secret: remove spaces and hyphens, make it upper case, and accept only valid base32 (add padding before the check). Otherwise show `invalid_totp_secret`. Store the clean value. Nothing else reads it.
 - `reauth_confirm`: password and optional secret, username shown as a placeholder. The account must be in the account list, otherwise abort with `wrong_account`. Then update and reload the entry.
-- `reconfigure`: a menu with `reauth_confirm`-style credentials (step `credentials`) and `town_search`, which continues to `result` and then updates the entry and not a new one. The usage for `result` comes from a client with the stored credentials.
+- `reconfigure`: a menu with the steps `credentials` and `town_search`. `credentials` has the same fields and checks as `reauth_confirm`. `town_search` continues to `result`, which then updates the existing entry. The usage for `result` comes from a client with the stored credentials.
 - Password and secret fields use the password selector and are never prefilled. An empty secret keeps the stored one.
 
 - [ ] **Step 1: Write failing tests** with a fake client (patch `create_client` where the flow uses it) that returns models parsed from the library fixtures:
-  - The full path creates an entry with the exact data above and no `totp_secret` key when it is empty.
+  - The full path creates an entry with the exact data above. With an empty secret, the data has no `totp_secret` key.
   - The secret `"jbsw y3dp-ehpk 3pxp"` is stored as `"JBSWY3DPEHPK3PXP"`. The secret `"not base32!"` shows `invalid_totp_secret` and makes no sign-in.
   - Each error in the list shows its key, and the flow then recovers and finishes.
   - A second flow for the same account aborts with `already_configured`.
@@ -106,9 +108,9 @@ Decisions:
 - An update calls `get_accounts`, `get_usage`, `get_delivery_schedules`, `rates.find_schedule`, and `rates.summarize` with today in the Home Assistant time zone. Do not call `get_rate_summary`, because it reads the usage again.
 - On success, look at `client.sign_in_rejection`. For `CredentialsRejectedError`, call `entry.async_start_reauth(hass)` and still return the data. For `MfaRequiredError`, create the repair issue `mfa_required`, otherwise delete it.
 - On an exception: `CredentialsRejectedError` to `ConfigEntryAuthFailed`, `MfaRequiredError` to the issue plus `UpdateFailed`, other `EversourceError` to `UpdateFailed`.
-- Create the issue `delivery_rates_ended` when `effective_to` is before today, otherwise delete it. Issue IDs include the entry ID, so that two entries do not share an issue.
+- If `effective_to` is before today, create the issue `delivery_rates_ended`. Otherwise delete it. Issue IDs include the entry ID, so that two entries do not share an issue.
 - Sensors: keys, units, and float values from the spec. Rates use state class `measurement`, a suggested display precision of 5, and the attribute `stale`, which is `summary.stale or not coordinator.last_update_success`. `delivery_rates_end` has device class `date`.
-- `available` is true whenever `coordinator.data` exists, so that a failed update keeps the last value.
+- With any `coordinator.data`, `available` is true, so that a failed update keeps the last value.
 - One device of type `service` for each entry. Unique IDs are `<account>_<key>`. The entity names come from translations.
 - `async_remove_entry` deletes the cache directory in the executor and the two issues.
 
@@ -143,9 +145,9 @@ Decisions:
 - Split each amount evenly over the hours. Overlapping periods add up. Skip a period whose unit is not `kWh` (ignore case) and log a warning.
 - Read the stored hourly rows with `statistics_during_period` in the recorder executor, from 62 days before the first hour. The base is the `sum` of the last row before the first hour, or 0. Then compute the cumulative sums in `Decimal`.
 - Compare `state` and `sum` with the stored rows, with a tolerance of 1e-6. Write from the first difference to the end with `async_add_external_statistics`. If there is no difference, write nothing. This keeps the recorder fast, because it writes rows one at a time.
-- If a corrected history no longer covers an hour that has a row after the first hour, write that hour with `state` 0 and the unchanged running sum.
+- A corrected history can lose an hour that already has a stored row after the first hour. Write that hour with `state` 0 and the unchanged running sum.
 - Metadata: `has_sum` true, no mean, names `Eversource <account> energy` and `Eversource <account> cost`, units `kWh` and `USD`, unit class `energy` for energy and none for cost.
-- The coordinator calls `async_import_history` after a good update, and skips it if `history.periods` equals the periods of the last import in this run.
+- The coordinator calls `async_import_history` after a good update. If `history.periods` equals the periods of the last import in this run, skip the call.
 
 - [ ] **Step 1: Write failing tests** with the `recorder_mock` fixture and `async_wait_recording_done`:
   - `hourly_totals` for 30 days has 720 hours and sums to the exact usage and charge within 1e-9.
