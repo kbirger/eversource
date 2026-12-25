@@ -28,6 +28,8 @@ The [library README](packages/eversource-api/README.md) describes all commands, 
 | Path | Contents |
 |---|---|
 | `packages/eversource-api/` | Python library and command-line tool |
+| `custom_components/eversource/` | Home Assistant integration. HACS requires this path. |
+| `packages/ha-eversource/` | uv project and tests for the integration |
 | `docs/` | [Site behavior](docs/findings.md), [decisions](docs/decisions.md), and plans |
 | `ruff.toml` | Lint configuration for all components |
 
@@ -41,8 +43,12 @@ Run these commands from the repository root:
 
 ```bash
 uv run --directory packages/eversource-api pytest
+uv run --directory packages/ha-eversource pytest
 uv run --project packages/eversource-api ruff check .
 ```
+
+The integration tests need Python 3.14 and the Home Assistant test plugin. The command `uv run` installs both on first use.
+The statistics tests write real rows to the recorder, so the full run takes about 5 minutes.
 
 To publish the library, change `version` in its `pyproject.toml`, then run:
 
@@ -62,15 +68,19 @@ python3 packages/eversource-api/scripts/fuzz_fixtures.py
 
 The script replaces only the two usage files. Remove account numbers and addresses by hand.
 
-## Add the Home Assistant integration
+## Home Assistant integration
 
-The integration does not exist yet.
+The [integration README](packages/ha-eversource/README.md) describes the install, the setup, the sensors, and the statistics.
 
-1. Put the integration code in `custom_components/eversource/`. HACS requires this path.
-2. Put its uv project and tests in `packages/ha-eversource/`.
-3. For local development, add the library as a path source in that project:
-   `eversource-api = { path = "../eversource-api", editable = true }`.
-4. In `manifest.json`, require a published version of `eversource-api`. Publish the library first.
+The code is in `custom_components/eversource/`, and its tests are in `packages/ha-eversource/`.
+The test project uses the library as a path source, so a change in the library shows up in the tests at once.
+The file `manifest.json` requires a published version of `eversource-api`, because Home Assistant installs it from PyPI.
+
+Follow this release order:
+
+1. Change `version` in `packages/eversource-api/pyproject.toml`, and publish the library.
+2. Change `requirements` in `manifest.json` to the published version.
+3. Change `version` in `manifest.json`, and tag the repository.
 
 Do not commit credentials. Git ignores `.secrets/`.
 

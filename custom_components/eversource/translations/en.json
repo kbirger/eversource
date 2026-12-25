@@ -130,7 +130,7 @@
   "issues": {
     "mfa_required": {
       "title": "Eversource needs a second factor",
-      "description": "Eversource now asks for a second factor when you sign in. This integration cannot send it yet. Home Assistant keeps the last values and does not try again. Turn off the second factor in your Eversource account, or wait for support in a new version."
+      "description": "Eversource now asks for a second factor when you sign in. This integration cannot send it yet. Home Assistant keeps the last values and does not try again. Turn off the second factor in your Eversource account, then reload the integration. Home Assistant keeps the rejection until a reload."
     },
     "delivery_rates_ended": {
       "title": "The Eversource delivery rates ended",

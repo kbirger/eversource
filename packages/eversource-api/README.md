@@ -44,7 +44,7 @@ After a rejection, the client does not try the same credentials again.
 
 If a cache directory is set and old data exists, a failed sign-in does not raise.
 The client returns the old data instead.
-In that case `client.sign_in_rejection` holds the rejection, or `None` if there is none.
+Then `client.sign_in_rejection` holds the rejection. Without a rejection, it is `None`.
 Cache files are read and written in a worker thread, so they do not block the event loop.
 
 ## Command-line use
@@ -87,7 +87,7 @@ Do not commit that directory.
 ```
 
 Rates are in dollars for each kWh. `fixed_monthly` is in dollars for each month.
-The command exits with status 1 and prints one `error:` line if it fails.
+If the command fails, it exits with status 1 and prints one `error:` line.
 
 ## Cache
 
@@ -114,7 +114,7 @@ Eversource does not report your rate class or your energy efficiency area, so yo
 | `R1HP`, `R2HP` | Residential with a heat pump |
 | `R3`, `R4` | Residential with electric heat |
 
-Give an area only if your rates page lists areas, as the Eastern Massachusetts page does.
+If your rates page lists areas, give an area. The Eastern Massachusetts page does.
 The area is a part of one of these names, for example `Greater Boston` or `Cape Cod`:
 
 - Greater Boston, Cambridge and South Shore
@@ -137,7 +137,7 @@ A difference of `0.00` shows that the rate class and the area are correct.
 - Bot filter: the site let scripted requests through in the tests. Frequent polling can change that. Run the tool only as often as you need.
 - Second factor: sign-in does not work for an account with a second factor.
 - Assistance rates: the 42% discount for `R2`, `R2HP`, and `R4` is not applied.
-- Season: the season of a billing period is the season of its end date. Summer is May through October.
+- Season: the season of a billing period is the season of its end date. Summer is month 5 to month 10.
 
 ## License
 
