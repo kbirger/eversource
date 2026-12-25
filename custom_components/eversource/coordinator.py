@@ -12,6 +12,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from eversource_api import (
+    BillingPeriod,
     CredentialsRejectedError,
     EversourceClient,
     EversourceError,
@@ -29,6 +30,7 @@ from .const import (
     DOMAIN,
     UPDATE_INTERVAL,
 )
+from .statistics import async_import_history
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -73,6 +75,7 @@ class EversourceCoordinator(DataUpdateCoordinator[EversourceData]):
         )
         self.client = client
         self.account_number: int = entry.data[CONF_ACCOUNT]
+        self._imported_periods: tuple[BillingPeriod, ...] | None = None
 
     async def _async_update_data(self) -> EversourceData:
         data = self.config_entry.data
@@ -106,7 +109,20 @@ class EversourceCoordinator(DataUpdateCoordinator[EversourceData]):
             self.config_entry.async_start_reauth(self.hass)
         self._set_mfa_issue(isinstance(self.client.sign_in_rejection, MfaRequiredError))
         self._set_ended_issue(summary)
+        await self._import_statistics(history)
         return EversourceData(summary, history)
+
+    async def _import_statistics(self, history: UsageHistory) -> None:
+        """Import the periods, unless the last import had the same periods."""
+        if history.periods == self._imported_periods:
+            return
+        try:
+            await async_import_history(self.hass, self.account_number, history)
+        except Exception:
+            # A recorder problem must not stop the sensors. The next update tries again.
+            _LOGGER.exception("Cannot import the statistics")
+            return
+        self._imported_periods = history.periods
 
     def _set_mfa_issue(self, active: bool) -> None:
         issue_id = mfa_issue_id(self.config_entry.entry_id)

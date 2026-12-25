@@ -1,6 +1,7 @@
 """Fixtures for the Eversource integration tests."""
 
 import json
+import logging
 from collections.abc import Callable, Generator
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,12 @@ from eversource_api.tariff import parse_delivery_schedules
 pytest_plugins = "pytest_homeassistant_custom_component"
 
 FIXTURES = Path(__file__).parents[2] / "eversource-api" / "tests" / "fixtures"
+
+
+@pytest.fixture(autouse=True)
+def quiet_sql() -> None:
+    """The test plugin logs every SQL statement. That is very slow for 26000 rows."""
+    logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
 
 
 @pytest.fixture(autouse=True)
@@ -77,6 +84,9 @@ def fake_client() -> Generator[FakeClient]:
     with (
         patch("custom_components.eversource.config_flow.create_client", return_value=client),
         patch("custom_components.eversource.create_client", return_value=client),
+        # A full import writes 50000 rows, which takes about 20 seconds.
+        # Only the statistics tests import for real.
+        patch("custom_components.eversource.coordinator.async_import_history"),
     ):
         yield client
 
