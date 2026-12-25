@@ -62,8 +62,6 @@ jobs:
       - uses: home-assistant/actions/hassfest@07f46fd2e19967768b5fd3000f91f857452b767c # 2026.11.0
 
   hacs:
-    # HACS supports only public repositories.
-    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -72,7 +70,7 @@ jobs:
           category: integration
 
   build:
-    needs: [lint, test-api, test-integration, hassfest]
+    needs: [lint, test-api, test-integration, hassfest, hacs]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
