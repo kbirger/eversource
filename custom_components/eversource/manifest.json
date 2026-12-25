@@ -1,0 +1,13 @@
+{
+  "domain": "eversource",
+  "name": "Eversource",
+  "codeowners": ["@kbirger"],
+  "config_flow": true,
+  "dependencies": ["recorder"],
+  "documentation": "https://github.com/kbirger/eversource",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/kbirger/eversource/issues",
+  "requirements": ["eversource-api==0.2.0"],
+  "version": "0.1.0"
+}

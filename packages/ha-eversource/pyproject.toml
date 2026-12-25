@@ -1,0 +1,25 @@
+[project]
+name = "ha-eversource"
+version = "0.1.0"
+description = "Tests for the Eversource Home Assistant integration"
+requires-python = ">=3.14"
+dependencies = ["eversource-api"]
+
+[dependency-groups]
+dev = ["pytest-homeassistant-custom-component", "ruff>=0.6"]
+
+[tool.uv]
+package = false
+# Home Assistant pins this version in its package constraints. A newer one
+# breaks the test plugin, which patches a name that no longer exists.
+constraint-dependencies = ["habluetooth==7.1.2"]
+
+[tool.uv.sources]
+eversource-api = { path = "../eversource-api", editable = true }
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+pythonpath = ["../.."]
+# A deprecation warning that points at this component fails the test.
+filterwarnings = ["error::DeprecationWarning:custom_components", "error::PendingDeprecationWarning:custom_components"]

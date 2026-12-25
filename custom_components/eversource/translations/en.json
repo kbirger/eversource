@@ -1,0 +1,140 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Sign in to Eversource",
+        "description": "Enter the user name and password of your Eversource account.",
+        "data": {
+          "username": "User name",
+          "password": "Password",
+          "totp_secret": "Authenticator secret (optional)"
+        },
+        "data_description": {
+          "password": "Home Assistant stores the password so that it can read your data.",
+          "totp_secret": "Home Assistant stores this secret for later use. It is not used yet. Only authenticator apps can work. Text, email, and phone codes cannot work."
+        }
+      },
+      "account": {
+        "title": "Choose the account",
+        "data": {
+          "account": "Billing account"
+        }
+      },
+      "town_search": {
+        "title": "Find your town",
+        "description": "Eversource sets the delivery rates by region. Enter part of the name of your town.",
+        "data": {
+          "search": "Town"
+        }
+      },
+      "town": {
+        "title": "Choose your town",
+        "data": {
+          "town": "Town"
+        }
+      },
+      "rate_class": {
+        "title": "Choose the rate class",
+        "description": "The rate class is on your bill. Most homes use R1.",
+        "data": {
+          "rate_class": "Rate class"
+        }
+      },
+      "area": {
+        "title": "Choose the area",
+        "description": "The delivery rates of your rate class depend on the area.",
+        "data": {
+          "area": "Area"
+        }
+      },
+      "result": {
+        "title": "Check the result",
+        "description": "Home Assistant used your rates to calculate the last bill, from {start} to {end}.\n\nCalculated amount: ${expected}\nAmount on the bill: ${actual}\nDifference: ${difference}\n\nA small difference is normal. A large difference can mean that the rate class or the area is wrong.",
+        "menu_options": {
+          "finish": "The result is fine. Finish",
+          "rate_class": "Change the rate class or the area"
+        }
+      },
+      "result_no_bill": {
+        "title": "No bill to check",
+        "description": "The account has no bill yet, so Home Assistant cannot check the rates.",
+        "menu_options": {
+          "finish": "Finish",
+          "rate_class": "Change the rate class or the area"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in again",
+        "description": "Eversource rejected the password for {username}. Enter the new password.\n\nIf you try the wrong password again, Eversource can lock the account.",
+        "data": {
+          "password": "Password",
+          "totp_secret": "Authenticator secret (optional)"
+        },
+        "data_description": {
+          "totp_secret": "Leave this field empty to keep the stored secret. It is not used yet."
+        }
+      },
+      "reconfigure": {
+        "title": "Change the settings",
+        "menu_options": {
+          "credentials": "Change the password",
+          "town_search": "Change the town or the rate class"
+        }
+      },
+      "credentials": {
+        "title": "Change the password",
+        "description": "Enter the new password for {username}.",
+        "data": {
+          "password": "Password",
+          "totp_secret": "Authenticator secret (optional)"
+        },
+        "data_description": {
+          "totp_secret": "Leave this field empty to keep the stored secret. It is not used yet."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Eversource rejected the user name or the password.",
+      "mfa_required": "The account needs a second factor. Only authenticator apps can work later, and they are not supported yet.",
+      "cannot_connect": "Home Assistant cannot reach Eversource. Try again later.",
+      "cannot_read": "Home Assistant cannot read the reply from Eversource. The site can have changed.",
+      "no_towns": "No town matches this text.",
+      "invalid_totp_secret": "The secret is not valid. It must use only the letters A to Z and the digits 2 to 7.",
+      "cannot_calculate": "The rates do not give one result for this rate class and area. Choose again."
+    },
+    "abort": {
+      "already_configured": "This account is already set up.",
+      "no_electric_account": "The login has no open electric account.",
+      "no_supply_rate": "Eversource shows no supply rate for this account.",
+      "wrong_account": "This login does not have the account of this entry.",
+      "reauth_successful": "The new sign-in works.",
+      "reconfigure_successful": "The settings are saved."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "supply_rate": {
+        "name": "Supply rate"
+      },
+      "delivery_rate": {
+        "name": "Delivery rate"
+      },
+      "total_rate": {
+        "name": "Total rate"
+      },
+      "delivery_rates_end": {
+        "name": "Delivery rates end"
+      }
+    }
+  },
+  "issues": {
+    "mfa_required": {
+      "title": "Eversource needs a second factor",
+      "description": "Eversource now asks for a second factor when you sign in. This integration cannot send it yet. Home Assistant keeps the last values and does not try again. Turn off the second factor in your Eversource account, or wait for support in a new version."
+    },
+    "delivery_rates_ended": {
+      "title": "The Eversource delivery rates ended",
+      "description": "The delivery rates for {rate_class} ended on {end}. The sensors still show them. Eversource has not published new rates yet. The rates will update when Eversource publishes them."
+    }
+  }
+}
