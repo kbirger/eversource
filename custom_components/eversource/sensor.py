@@ -51,6 +51,21 @@ SENSORS = (
         device_class=SensorDeviceClass.DATE,
         value_fn=lambda d: d.summary.effective_to,
     ),
+    EversourceSensorDescription(
+        key="last_bill_amount",
+        translation_key="last_bill_amount",
+        device_class=SensorDeviceClass.MONETARY,
+        native_unit_of_measurement="USD",
+        suggested_display_precision=2,
+        value_fn=lambda d: float(d.history.latest.charge) if d.history.latest else None,
+    ),
+    # The usage data has the meter read date, not the date of the bill itself.
+    EversourceSensorDescription(
+        key="last_bill_date",
+        translation_key="last_bill_date",
+        device_class=SensorDeviceClass.DATE,
+        value_fn=lambda d: d.history.latest.end if d.history.latest else None,
+    ),
 )
 
 

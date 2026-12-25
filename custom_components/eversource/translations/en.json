@@ -127,6 +127,12 @@
       },
       "delivery_rates_end": {
         "name": "Delivery rates end"
+      },
+      "last_bill_amount": {
+        "name": "Last bill amount"
+      },
+      "last_bill_date": {
+        "name": "Last bill date"
       }
     }
   },

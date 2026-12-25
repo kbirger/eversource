@@ -63,6 +63,8 @@ The component makes the web requests in the Home Assistant process. There is no 
 | `delivery_rate` | USD/kWh |
 | `total_rate` | USD/kWh |
 | `delivery_rates_end` | date |
+| `last_bill_amount` | USD |
+| `last_bill_date` | date, the end of the last billing period |
 
 Rates are reported as floats, so that `0.2399000` and `0.2399` are the same state.
 

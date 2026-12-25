@@ -12,7 +12,14 @@ from homeassistant.util import dt as dt_util
 
 from eversource_api import ApiError
 
-SENSOR_KEYS = ("supply_rate", "delivery_rate", "total_rate", "delivery_rates_end")
+SENSOR_KEYS = (
+    "supply_rate",
+    "delivery_rate",
+    "total_rate",
+    "delivery_rates_end",
+    "last_bill_amount",
+    "last_bill_date",
+)
 
 
 @pytest.fixture(autouse=True)

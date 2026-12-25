@@ -37,7 +37,7 @@ If Eversource rejects the password, Home Assistant asks for a new one. It does n
 
 ## Sensors
 
-Each account has one device with five sensors.
+Each account has one device with seven sensors.
 
 | Sensor | Unit | Meaning |
 |---|---|---|
@@ -45,14 +45,19 @@ Each account has one device with five sensors.
 | Delivery rate | USD/kWh | The delivery rate for your rate class, area, and season |
 | Total rate | USD/kWh | The supply rate plus the delivery rate |
 | Delivery rates end | date | The last day of the published delivery rates |
+| Last bill amount | USD | The charge for the last billing period, including the fixed charge |
+| Last bill date | date | The meter read date that ends the last billing period |
 | Stale data | on or off | On if the other sensors show old data |
 
 If the last update failed, if the data comes from an old copy, or if the delivery rates ended, Stale data is on.
-The other four sensors have the same value in the attribute `stale`, as true or false.
+The other six sensors have the same value in the attribute `stale`, as true or false.
 Stale data is a diagnostic sensor, so Home Assistant shows it in the Diagnostic section of the device.
 If an update fails, the sensors keep the last good value.
 
 The total rate does not include the fixed monthly charge or the assistance discount.
+
+The last bill amount does not include a balance from earlier bills.
+The usage data does not include the date that Eversource sent the bill, so the last bill date can be a few days earlier than the date on the bill.
 
 Home Assistant reads the site every 6 hours.
 The library keeps a copy for 24 hours, so most updates make no request.

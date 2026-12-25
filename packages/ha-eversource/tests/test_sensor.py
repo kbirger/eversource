@@ -1,6 +1,7 @@
 """Tests for the sensors."""
 
 from dataclasses import replace
+from datetime import date
 from decimal import Decimal
 
 import pytest
@@ -56,7 +57,15 @@ async def test_one_service_device_with_stable_unique_ids(
     }
     assert unique_ids == {
         f"51000000001_{key}"
-        for key in ("supply_rate", "delivery_rate", "total_rate", "delivery_rates_end", "stale")
+        for key in (
+            "supply_rate",
+            "delivery_rate",
+            "total_rate",
+            "delivery_rates_end",
+            "last_bill_amount",
+            "last_bill_date",
+            "stale",
+        )
     }
     assert hass.states.get(sensor_id(hass, "total_rate")).name == "Eversource 51000000001 Total rate"
 
@@ -89,3 +98,37 @@ async def test_a_new_supply_rate_changes_the_supply_and_total_states(
     assert hass.states.get(sensor_id(hass, "supply_rate")).state == "0.15"
     assert hass.states.get(sensor_id(hass, "total_rate")).state == "0.33635"
     assert hass.states.get(sensor_id(hass, "delivery_rate")).state == "0.18635"
+
+
+async def test_the_last_bill_sensors_show_the_newest_period(
+    hass: HomeAssistant, fake_client: FakeClient
+) -> None:
+    entry = await setup_entry(hass, make_entry(hass))
+    amount = hass.states.get(sensor_id(hass, "last_bill_amount"))
+    assert amount.state == "180.5"
+    assert amount.attributes["unit_of_measurement"] == "USD"
+    assert amount.attributes["device_class"] == "monetary"
+    assert amount.name == "Eversource 51000000001 Last bill amount"
+    day = hass.states.get(sensor_id(hass, "last_bill_date"))
+    assert (day.state, day.attributes["device_class"]) == ("2026-12-15", "date")
+    assert day.name == "Eversource 51000000001 Last bill date"
+
+    newest = replace(
+        fake_client.usage.periods[-1],
+        start=date(2026, 12, 15), end=date(2027, 1, 14), days=30, charge=Decimal("201.37"),
+    )
+    fake_client.usage = replace(fake_client.usage, periods=(*fake_client.usage.periods, newest))
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(sensor_id(hass, "last_bill_amount")).state == "201.37"
+    assert hass.states.get(sensor_id(hass, "last_bill_date")).state == "2027-01-14"
+
+
+async def test_without_a_bill_the_last_bill_sensors_are_unknown(
+    hass: HomeAssistant, fake_client: FakeClient
+) -> None:
+    fake_client.usage = replace(fake_client.usage, periods=())
+    await setup_entry(hass, make_entry(hass))
+    assert hass.states.get(sensor_id(hass, "last_bill_amount")).state == "unknown"
+    assert hass.states.get(sensor_id(hass, "last_bill_date")).state == "unknown"
+    assert hass.states.get(sensor_id(hass, "supply_rate")).state == "0.2399"
