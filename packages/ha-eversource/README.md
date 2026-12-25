@@ -13,7 +13,6 @@ Gas accounts are not supported.
 The integration needs Home Assistant 2026.10.4 or later.
 The library `eversource-api` 0.2.0 must be on PyPI first. See the release order in the root README.
 
-HACS can install only from a public repository.
 If you use [HACS](https://hacs.xyz/), follow these steps:
 
 1. Open HACS and add `https://github.com/kbirger/eversource` as a custom repository of type Integration.

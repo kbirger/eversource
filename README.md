@@ -51,8 +51,8 @@ uv run --project packages/eversource-api ruff check .
 The integration tests need Python 3.14 and the Home Assistant test plugin. The command `uv run` installs both on first use.
 The statistics tests write real rows to the recorder, so the full run takes about 5 minutes.
 
-GitHub Actions runs the same commands for each push to a branch.
-It also validates the integration with hassfest, the Home Assistant validator, and builds both packages.
+GitHub Actions runs the same commands for each push to a branch and each pull request.
+It also validates the integration with hassfest, the Home Assistant validator, and with the HACS validator. Then it builds both packages.
 
 ## Release
 
@@ -87,7 +87,6 @@ To release the integration, follow these steps:
 4. Push the tag `v<version>`.
 
 The release stops if the tag and the version differ, or if the required library version is not on PyPI.
-HACS can install only from a public repository. While the repository is private, GitHub Actions skips the HACS check.
 
 ## Test data
 

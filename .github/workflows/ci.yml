@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: ["**"]
+  pull_request:
   # The release workflows run the same checks and use the same build.
   workflow_call:
 
