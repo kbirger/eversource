@@ -30,7 +30,7 @@ If you do not use HACS, copy the folder `custom_components/eversource` into the 
 6. If the delivery rates differ by area, choose your area.
 7. Read the result page. It compares the calculated amount with your last bill. A small difference is normal. A large difference means that the rate class or the area is probably wrong. In that case, go back and change them.
 
-The form has a field for an authenticator secret. Home Assistant stores it for later use. The integration does not use it yet.
+To store an authenticator secret for later use, open the integration, choose Reconfigure, and choose Store an authenticator secret. The integration does not use the secret yet.
 
 To change the town, the rate class, or the password later, open the integration and choose Reconfigure.
 If Eversource rejects the password, Home Assistant asks for a new one. It does not try the old password again, because repeated attempts can lock your account.
@@ -135,7 +135,7 @@ If the supply rate changed while Home Assistant was off, you see the new value b
 Eversource can ask for a second factor at sign-in.
 The library does not support that yet.
 If it happens, Home Assistant shows a repair issue, keeps the last values, and does not send the password again.
-The authenticator secret that you can enter in the form is only stored. Nothing reads it.
+The authenticator secret that you can enter under Reconfigure is only stored. Nothing reads it.
 
 ## Development
 

@@ -6,12 +6,10 @@
         "description": "Enter the user name and password of your Eversource account.",
         "data": {
           "username": "User name",
-          "password": "Password",
-          "totp_secret": "Authenticator secret (optional)"
+          "password": "Password"
         },
         "data_description": {
-          "password": "Home Assistant stores the password so that it can read your data.",
-          "totp_secret": "Home Assistant stores this secret for later use. It is not used yet. Only authenticator apps can work. Text, email, and phone codes cannot work."
+          "password": "Home Assistant stores the password so that it can read your data."
         }
       },
       "account": {
@@ -67,17 +65,14 @@
         "title": "Sign in again",
         "description": "Eversource rejected the password for {username}. Enter the new password.\n\nIf you try the wrong password again, Eversource can lock the account.",
         "data": {
-          "password": "Password",
-          "totp_secret": "Authenticator secret (optional)"
-        },
-        "data_description": {
-          "totp_secret": "Leave this field empty to keep the stored secret. It is not used yet."
+          "password": "Password"
         }
       },
       "reconfigure": {
         "title": "Change the settings",
         "menu_options": {
           "credentials": "Change the password",
+          "authenticator": "Store an authenticator secret",
           "town_search": "Change the town or the rate class"
         }
       },
@@ -85,11 +80,14 @@
         "title": "Change the password",
         "description": "Enter the new password for {username}.",
         "data": {
-          "password": "Password",
-          "totp_secret": "Authenticator secret (optional)"
-        },
-        "data_description": {
-          "totp_secret": "Leave this field empty to keep the stored secret. It is not used yet."
+          "password": "Password"
+        }
+      },
+      "authenticator": {
+        "title": "Store an authenticator secret",
+        "description": "Enter the setup key of your authenticator app. Home Assistant stores it for later use. It is not used yet. Only authenticator apps can work. Text, email, and phone codes cannot work.",
+        "data": {
+          "totp_secret": "Authenticator secret"
         }
       }
     },

@@ -26,7 +26,6 @@ AREA = "Greater Boston, Cambridge and South Shore"
 EXPECTED_DATA = {
     "username": "me@example.com",
     "password": "s3cret-pw",
-    "totp_secret": "JBSWY3DPEHPK3PXP",
     "account": 51000000001,
     "town_id": "id-ma",
     "town_name": "Boston, MA",
@@ -41,13 +40,19 @@ async def start(hass: HomeAssistant) -> dict[str, Any]:
     )
 
 
-async def sign_in(
-    hass: HomeAssistant, flow_id: str, secret: str | None = "jbsw y3dp-ehpk 3pxp"
+async def sign_in(hass: HomeAssistant, flow_id: str) -> dict[str, Any]:
+    return await hass.config_entries.flow.async_configure(
+        flow_id, {"username": "me@example.com", "password": "s3cret-pw"}
+    )
+
+
+async def open_reconfigure(
+    hass: HomeAssistant, config: MockConfigEntry, step: str
 ) -> dict[str, Any]:
-    user_input = {"username": "me@example.com", "password": "s3cret-pw"}
-    if secret is not None:
-        user_input["totp_secret"] = secret
-    return await hass.config_entries.flow.async_configure(flow_id, user_input)
+    result = await config.start_reconfigure_flow(hass)
+    return await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": step}
+    )
 
 
 async def finish_from_town_search(hass: HomeAssistant, flow_id: str) -> dict[str, Any]:
@@ -108,28 +113,37 @@ async def test_without_a_bill_the_result_is_a_separate_menu(
     assert result["type"] is FlowResultType.CREATE_ENTRY
 
 
-async def test_an_empty_secret_leaves_the_key_out(
+async def test_no_sign_in_form_asks_for_the_secret(
     hass: HomeAssistant, fake_client: FakeClient
 ) -> None:
-    result = await sign_in(hass, (await start(hass))["flow_id"], secret="")
-    result = await finish_from_town_search(hass, result["flow_id"])
-    assert "totp_secret" not in result["data"]
-    assert result["data"] == {k: v for k, v in EXPECTED_DATA.items() if k != "totp_secret"}
+    """A browser fills a saved password into a second secret field, which blocks the sign-in."""
+    config = entry(hass)
+    result = await start(hass)
+    assert {str(k) for k in result["data_schema"].schema} == {"username", "password"}
+    result = await config.start_reauth_flow(hass)
+    assert {str(k) for k in result["data_schema"].schema} == {"password"}
+    result = await open_reconfigure(hass, config, "credentials")
+    assert {str(k) for k in result["data_schema"].schema} == {"password"}
 
 
-async def test_the_secret_is_stored_clean(hass: HomeAssistant, fake_client: FakeClient) -> None:
-    result = await sign_in(hass, (await start(hass))["flow_id"], secret="jbsw y3dp-ehpk 3pxp")
-    result = await finish_from_town_search(hass, result["flow_id"])
-    assert result["data"]["totp_secret"] == "JBSWY3DPEHPK3PXP"
-
-
-async def test_an_invalid_secret_is_refused_before_any_sign_in(
+async def test_the_secret_has_its_own_page_and_is_stored_clean(
     hass: HomeAssistant, fake_client: FakeClient
 ) -> None:
-    result = await sign_in(hass, (await start(hass))["flow_id"], secret="not base32!")
-    assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "user"
-    assert result["errors"] == {"base": "invalid_totp_secret"}
+    config = entry(hass)
+    result = await open_reconfigure(hass, config, "authenticator")
+    assert {str(k) for k in result["data_schema"].schema} == {"totp_secret"}
+    for bad in ("not base32!", "  ", ""):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"totp_secret": bad}
+        )
+        assert result["errors"] == {"base": "invalid_totp_secret"}
+    assert config.data["totp_secret"] == "JBSWY3DPEHPK3PXP"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"totp_secret": "mfrg-gzdf mztw q2lk"}
+    )
+    assert result["reason"] == "reconfigure_successful"
+    assert config.data["totp_secret"] == "MFRGGZDFMZTWQ2LK"
+    assert config.data["password"] == "s3cret-pw"
     assert fake_client.calls == []
 
 
@@ -286,7 +300,7 @@ def entry(hass: HomeAssistant, **changes: Any) -> MockConfigEntry:
         domain=DOMAIN,
         unique_id="51000000001",
         title="Eversource 51000000001",
-        data=EXPECTED_DATA | changes,
+        data=EXPECTED_DATA | {"totp_secret": "JBSWY3DPEHPK3PXP"} | changes,
     )
     config.add_to_hass(hass)
     return config
@@ -320,10 +334,10 @@ async def test_reauth_with_a_wrong_password_shows_the_error_and_recovers(
     assert result["errors"] == {"base": "invalid_auth"}
     assert config.data["password"] == "s3cret-pw"
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"password": "good", "totp_secret": "mfrg-gzdf"}
+        result["flow_id"], {"password": "good"}
     )
     assert result["reason"] == "reauth_successful"
-    assert config.data["totp_secret"] == "MFRGGZDF"
+    assert config.data["password"] == "good"
 
 
 async def test_reauth_with_a_different_login_aborts(
@@ -345,7 +359,7 @@ async def test_reconfigure_changes_the_rate_class_of_the_entry(
     config = entry(hass)
     result = await config.start_reconfigure_flow(hass)
     assert result["type"] is FlowResultType.MENU
-    assert result["menu_options"] == ["credentials", "town_search"]
+    assert result["menu_options"] == ["credentials", "authenticator", "town_search"]
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"next_step_id": "town_search"}
     )
@@ -374,10 +388,11 @@ async def test_reconfigure_credentials_uses_the_same_checks(
         result["flow_id"], {"next_step_id": "credentials"}
     )
     assert result["step_id"] == "credentials"
+    fake_client.errors["get_accounts"] = [CredentialsRejectedError("no")]
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"password": "p", "totp_secret": "not base32!"}
+        result["flow_id"], {"password": "bad"}
     )
-    assert result["errors"] == {"base": "invalid_totp_secret"}
+    assert result["errors"] == {"base": "invalid_auth"}
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"password": "new-pw"}
     )
@@ -395,11 +410,8 @@ async def test_no_form_holds_the_stored_password_or_secret(
     forms = []
     result = await config.start_reauth_flow(hass)
     forms.append(result)
-    result = await config.start_reconfigure_flow(hass)
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"next_step_id": "credentials"}
-    )
-    forms.append(result)
+    for step in ("credentials", "authenticator"):
+        forms.append(await open_reconfigure(hass, config, step))
     for form in forms:
         assert form["type"] is FlowResultType.FORM
         text = repr(form["data_schema"].schema) + repr(form["data_schema"].schema.keys())

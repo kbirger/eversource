@@ -78,16 +78,16 @@ Rates are reported as floats, so that `0.2399000` and `0.2399` are the same stat
 
 ## Setup
 
-1. Username, password, and an optional authenticator secret. The form says that the secret is not used yet and that text, email, and phone codes are not supported.
+1. Username and password.
 2. The account. With only one open electric account, setup skips this step.
 3. The town: a search text, then a choice.
 4. The rate class, then the area. Without areas in the schedule, setup skips the area.
 5. A result page with the last bill, the calculated amount, and the difference. The user can finish or go back to the rate class. A difference does not block setup.
 
 The unique ID is the billing account number.
-A new sign-in asks for the password and the optional secret.
-Reconfiguration offers the credentials or the town and rate class.
-A stored password or secret is never shown in a form. An empty secret field keeps the stored secret.
+A new sign-in asks for the password.
+Reconfiguration offers the password, the authenticator secret, or the town and rate class.
+A stored password or secret is never shown in a form. The authenticator secret has its own page under reconfiguration, so that a browser cannot fill the saved password into it.
 
 ## Constraints
 

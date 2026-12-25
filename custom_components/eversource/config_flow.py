@@ -52,20 +52,15 @@ CONF_TOWN = "town"
 DEFAULT_RATE_CLASS = "R1"
 
 
-def clean_totp_secret(text: str | None) -> str | None:
-    """Return the secret in its clean form, or None if the text is empty.
-
-    Raises ValueError if the text is not valid base32.
-    """
-    if not text:
-        return None
+def clean_totp_secret(text: str) -> str | None:
+    """Return the secret in its clean form, or None if it is not valid base32."""
     clean = re.sub(r"[\s-]", "", text).upper().rstrip("=")
     if not clean:
         return None
     try:
         base64.b32decode(clean + "=" * (-len(clean) % 8))
     except (binascii.Error, ValueError):
-        raise ValueError from None
+        return None
     return clean
 
 
@@ -100,12 +95,13 @@ def _select(options: list[tuple[str, str]]) -> selector.SelectSelector:
     )
 
 
-def _secret_fields() -> dict[Any, Any]:
-    """The password and secret fields. They never carry a stored value."""
-    return {
-        probatio.Required(CONF_PASSWORD): _password_selector(),
-        probatio.Optional(CONF_TOTP_SECRET): _password_selector(),
-    }
+def _password_field() -> dict[Any, Any]:
+    """The password field. It never carries a stored value.
+
+    A form with this field must not have a second secret field. Browsers fill
+    the saved password into it.
+    """
+    return {probatio.Required(CONF_PASSWORD): _password_selector()}
 
 
 class EversourceConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -118,7 +114,6 @@ class EversourceConfigFlow(ConfigFlow, domain=DOMAIN):
         self._client: EversourceClient | None = None
         self._username = ""
         self._password = ""
-        self._totp_secret: str | None = None
         self._accounts: list[Account] = []
         self._account: Account | None = None
         self._usage: UsageHistory | None = None
@@ -138,13 +133,6 @@ class EversourceConfigFlow(ConfigFlow, domain=DOMAIN):
     @property
     def _reconfiguring(self) -> bool:
         return self.source == SOURCE_RECONFIGURE
-
-    def _read_secret(self, user_input: Mapping[str, Any]) -> tuple[str | None, bool]:
-        """Return the clean secret and whether it is valid."""
-        try:
-            return clean_totp_secret(user_input.get(CONF_TOTP_SECRET)), True
-        except ValueError:
-            return None, False
 
     async def _load_account(self, account: Account) -> None:
         """Read the usage once. Abort if the account has no supply rate."""
@@ -175,35 +163,30 @@ class EversourceConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             self._username = user_input[CONF_USERNAME].strip()
             self._password = user_input[CONF_PASSWORD]
-            self._totp_secret, valid = self._read_secret(user_input)
-            if not valid:
-                errors["base"] = "invalid_totp_secret"
+            client = self._new_client(self._username, self._password)
+            try:
+                accounts = await client.get_accounts()
+            except EversourceError as err:
+                errors["base"] = _error_key(err)
             else:
-                client = self._new_client(self._username, self._password)
-                try:
-                    accounts = await client.get_accounts()
-                except EversourceError as err:
-                    errors["base"] = _error_key(err)
+                self._accounts = [
+                    a
+                    for a in accounts
+                    if a.service_type is ServiceType.ELECTRIC and not a.is_closed
+                ]
+                if not self._accounts:
+                    return self.async_abort(reason="no_electric_account")
+                if len(self._accounts) > 1:
+                    return await self.async_step_account()
+                if error := await self._use_account(self._accounts[0]):
+                    errors["base"] = error
                 else:
-                    self._accounts = [
-                        a
-                        for a in accounts
-                        if a.service_type is ServiceType.ELECTRIC and not a.is_closed
-                    ]
-                    if not self._accounts:
-                        return self.async_abort(reason="no_electric_account")
-                    if len(self._accounts) == 1:
-                        if error := await self._use_account(self._accounts[0]):
-                            errors["base"] = error
-                        else:
-                            return await self.async_step_town_search()
-                    else:
-                        return await self.async_step_account()
+                    return await self.async_step_town_search()
 
         schema = probatio.Schema(
             {
                 probatio.Required(CONF_USERNAME): str,
-                **_secret_fields(),
+                **_password_field(),
             }
         )
         return self.async_show_form(
@@ -434,16 +417,14 @@ class EversourceConfigFlow(ConfigFlow, domain=DOMAIN):
                 self._get_reconfigure_entry(), data_updates=town
             )
         assert self._account is not None
-        data: dict[str, Any] = {
-            CONF_USERNAME: self._username,
-            CONF_PASSWORD: self._password,
-            CONF_ACCOUNT: self._account.billing_account,
-            **town,
-        }
-        if self._totp_secret:
-            data[CONF_TOTP_SECRET] = self._totp_secret
         return self.async_create_entry(
-            title=f"Eversource {self._account.billing_account}", data=data
+            title=f"Eversource {self._account.billing_account}",
+            data={
+                CONF_USERNAME: self._username,
+                CONF_PASSWORD: self._password,
+                CONF_ACCOUNT: self._account.billing_account,
+                **town,
+            },
         )
 
     # New sign-in and reconfiguration
@@ -463,16 +444,35 @@ class EversourceConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Offer the credentials or the town and the rate class."""
+        """Offer the password, the authenticator secret, or the town and the rate class."""
         return self.async_show_menu(
-            step_id="reconfigure", menu_options=["credentials", "town_search"]
+            step_id="reconfigure", menu_options=["credentials", "authenticator", "town_search"]
         )
 
     async def async_step_credentials(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Change the password and the secret."""
+        """Change the password."""
         return await self._credentials_step("credentials", user_input)
+
+    async def async_step_authenticator(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Store the authenticator secret. Nothing reads it yet."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if secret := clean_totp_secret(user_input[CONF_TOTP_SECRET]):
+                return self.async_update_reload_and_abort(
+                    self._get_reconfigure_entry(), data_updates={CONF_TOTP_SECRET: secret}
+                )
+            errors["base"] = "invalid_totp_secret"
+        # A plain text field, because browsers fill saved passwords into password fields.
+        field = selector.TextSelector(selector.TextSelectorConfig(autocomplete="off"))
+        return self.async_show_form(
+            step_id="authenticator",
+            data_schema=probatio.Schema({probatio.Required(CONF_TOTP_SECRET): field}),
+            errors=errors,
+        )
 
     async def _credentials_step(
         self, step_id: str, user_input: dict[str, Any] | None
@@ -482,25 +482,20 @@ class EversourceConfigFlow(ConfigFlow, domain=DOMAIN):
         )
         errors: dict[str, str] = {}
         if user_input is not None:
-            secret, valid = self._read_secret(user_input)
-            if not valid:
-                errors["base"] = "invalid_totp_secret"
+            client = self._new_client(entry.data[CONF_USERNAME], user_input[CONF_PASSWORD])
+            try:
+                accounts = await client.get_accounts()
+            except EversourceError as err:
+                errors["base"] = _error_key(err)
             else:
-                client = self._new_client(entry.data[CONF_USERNAME], user_input[CONF_PASSWORD])
-                try:
-                    accounts = await client.get_accounts()
-                except EversourceError as err:
-                    errors["base"] = _error_key(err)
-                else:
-                    if all(a.billing_account != entry.data[CONF_ACCOUNT] for a in accounts):
-                        return self.async_abort(reason="wrong_account")
-                    updates: dict[str, Any] = {CONF_PASSWORD: user_input[CONF_PASSWORD]}
-                    if secret:
-                        updates[CONF_TOTP_SECRET] = secret
-                    return self.async_update_reload_and_abort(entry, data_updates=updates)
+                if all(a.billing_account != entry.data[CONF_ACCOUNT] for a in accounts):
+                    return self.async_abort(reason="wrong_account")
+                return self.async_update_reload_and_abort(
+                    entry, data_updates={CONF_PASSWORD: user_input[CONF_PASSWORD]}
+                )
         return self.async_show_form(
             step_id=step_id,
-            data_schema=probatio.Schema(_secret_fields()),
+            data_schema=probatio.Schema(_password_field()),
             errors=errors,
             description_placeholders={"username": entry.data[CONF_USERNAME]},
         )

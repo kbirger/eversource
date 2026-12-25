@@ -53,6 +53,7 @@ The design is in `superpowers/specs/2026-12-25-ha-integration-design.md`.
 - Library 0.2.0 adds `CredentialsRejectedError` and `EversourceClient.sign_in_rejection`. Old cached data hides a rejected password, so the integration asks the client after each good update. Cache files are read and written in a thread.
 - After a rejected password, Home Assistant starts a new sign-in flow and keeps the old values. The old password is never sent again.
 - A second factor creates a repair issue and does not ask for a password. The integration stores the TOTP secret, but nothing reads it.
+- The secret has its own page under Reconfigure. In a sign-in form, a browser can fill the saved password into the secret field, and that blocks the sign-in.
 - If a refresh fails, the sensors keep the last good value. The attribute `stale` is true after a failed update. An old copy from the library also makes it true. The binary sensor `stale` shows the same value.
 - The rate sensors report floats, so that `0.2399000` and `0.2399` are the same state and cause no state change.
 - The delivery rates ended: a repair issue shows until new rates appear. The sensors keep the old rates. The library also marks them as stale.
