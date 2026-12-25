@@ -32,6 +32,7 @@ The [library README](packages/eversource-api/README.md) describes all commands, 
 | `packages/ha-eversource/` | uv project and tests for the integration |
 | `docs/` | [Site behavior](docs/findings.md), [decisions](docs/decisions.md), and plans |
 | `ruff.toml` | Lint configuration for all components |
+| `.github/` | Checks for each push, and the two release workflows |
 
 ## Toolchain
 
@@ -50,12 +51,43 @@ uv run --project packages/eversource-api ruff check .
 The integration tests need Python 3.14 and the Home Assistant test plugin. The command `uv run` installs both on first use.
 The statistics tests write real rows to the recorder, so the full run takes about 5 minutes.
 
-To publish the library, change `version` in its `pyproject.toml`, then run:
+GitHub Actions runs the same commands for each push to a branch.
+It also validates the integration with hassfest, the Home Assistant validator, and builds both packages.
 
-```bash
-uv build packages/eversource-api --out-dir dist
-uv publish dist/*
-```
+## Release
+
+A tag starts a release. The release runs all checks again and publishes only if they pass.
+
+| Tag | Result |
+|---|---|
+| `api-v<version>` | Publishes `eversource-api` to PyPI |
+| `v<version>` | Creates a GitHub release with `eversource.zip`, which HACS installs |
+
+Before the first library release, add a pending trusted publisher in your PyPI account.
+Use the project `eversource-api`, the owner `kbirger`, the repository `eversource`, and the workflow `release-api.yml`.
+Leave the environment empty. GitHub then needs no PyPI token.
+
+To release the library, follow these steps:
+
+1. Set the version and update both lock files:
+
+   ```bash
+   uv version --project packages/eversource-api <version>
+   uv lock --project packages/ha-eversource
+   ```
+
+2. Commit and push the change to `main`.
+3. Push the tag `api-v<version>`.
+
+To release the integration, follow these steps:
+
+1. If the integration needs a new library version, release the library first. Then change `requirements` in `manifest.json`.
+2. Change `version` in `manifest.json`.
+3. Commit and push the change to `main`.
+4. Push the tag `v<version>`.
+
+The release stops if the tag and the version differ, or if the required library version is not on PyPI.
+HACS can install only from a public repository. While the repository is private, GitHub Actions skips the HACS check.
 
 ## Test data
 
@@ -75,12 +107,7 @@ The [integration README](packages/ha-eversource/README.md) describes the install
 The code is in `custom_components/eversource/`, and its tests are in `packages/ha-eversource/`.
 The test project uses the library as a path source, so a change in the library shows up in the tests at once.
 The file `manifest.json` requires a published version of `eversource-api`, because Home Assistant installs it from PyPI.
-
-Follow this release order:
-
-1. Change `version` in `packages/eversource-api/pyproject.toml`, and publish the library.
-2. Change `requirements` in `manifest.json` to the published version.
-3. Change `version` in `manifest.json`, and tag the repository.
+See [Release](#release) for the order of the two releases.
 
 Do not commit credentials. Git ignores `.secrets/`.
 
