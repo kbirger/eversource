@@ -1,0 +1,9 @@
+# Shared by every component. A component must not add its own [tool.ruff] table.
+required-version = ">=0.17,<0.18"
+target-version = "py312"
+src = ["packages/*/src"]
+
+[lint]
+select = ["E4", "E7", "E9", "F", "I", "UP", "B"]
+# B008: a frozen config object as a default argument is safe.
+ignore = ["B008"]

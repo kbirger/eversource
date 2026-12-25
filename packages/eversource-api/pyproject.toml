@@ -1,0 +1,31 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "eversource-api"
+version = "0.1.0"
+description = "Unofficial async client for Eversource usage and electricity rates"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+dependencies = ["aiohttp>=3.9", "beautifulsoup4>=4.12"]
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "aioresponses>=0.7.6", "ruff>=0.6"]
+
+[project.scripts]
+eversource-api = "eversource_api.cli:main"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/eversource_api"]
+
+[tool.uv]
+# aioresponses 0.7.9 cannot build responses for aiohttp 3.14.
+constraint-dependencies = ["aiohttp<3.14"]

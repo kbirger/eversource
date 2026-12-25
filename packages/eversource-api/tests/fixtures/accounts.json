@@ -1,0 +1,87 @@
+{
+ "accountSwitcherItems": [
+  {
+   "address": "1 TEST ST ANYTOWN MA US 02000",
+   "billingAccountIdentifier": 52000000002,
+   "billingAccountRegion": "EGGM",
+   "companyCode": "EGGM",
+   "isChild": false,
+   "isParentAccount": false,
+   "nickName": "",
+   "type": "gas",
+   "showBillCompare": false,
+   "showBillForecast": false,
+   "showNextBestAction": false,
+   "status": "A",
+   "isResidential": true,
+   "isClosed": false,
+   "isLocked": false,
+   "showNonAmiMessage": true,
+   "showNonEligibleMessage": false,
+   "sourceDomain": "U1",
+   "isSecurityDepositAccount": false,
+   "isOpowerWidgetEligible": false,
+   "isGreenButtonConnectEligible": false,
+   "serviceMeterDetails": [
+    {
+     "premiseaddress": "1 TEST ST ANYTOWN MA US 02000",
+     "serviceaccountid": "5200000022",
+     "serviceaccounttype": "",
+     "serviceaccountstatus": "",
+     "meternumber": "G0000002 ",
+     "metertype": "A"
+    },
+    {
+     "premiseaddress": "1 TEST ST ANYTOWN MA US 02000",
+     "serviceaccountid": "5200000022",
+     "serviceaccounttype": "",
+     "serviceaccountstatus": "",
+     "meternumber": "G0000009",
+     "metertype": "A"
+    }
+   ]
+  },
+  {
+   "address": "1 TEST ST ANYTOWN MA US 02000",
+   "billingAccountIdentifier": 51000000001,
+   "billingAccountRegion": "ME21",
+   "companyCode": "ME21",
+   "isChild": false,
+   "isParentAccount": false,
+   "nickName": "",
+   "type": "electric",
+   "showBillCompare": true,
+   "showBillForecast": false,
+   "showNextBestAction": true,
+   "status": "A",
+   "isResidential": true,
+   "isClosed": false,
+   "isLocked": false,
+   "showNonAmiMessage": true,
+   "showNonEligibleMessage": false,
+   "sourceDomain": "U4",
+   "isSecurityDepositAccount": false,
+   "isOpowerWidgetEligible": true,
+   "isGreenButtonConnectEligible": true,
+   "serviceMeterDetails": [
+    {
+     "premiseaddress": "1 TEST ST ANYTOWN MA US 02000",
+     "serviceaccountid": "5100000011",
+     "serviceaccounttype": "",
+     "serviceaccountstatus": "",
+     "meternumber": "E0000001 ",
+     "metertype": "A"
+    },
+    {
+     "premiseaddress": "1 TEST ST ANYTOWN MA US 02000",
+     "serviceaccountid": "5100000011",
+     "serviceaccounttype": "",
+     "serviceaccountstatus": "",
+     "meternumber": "E0000009",
+     "metertype": "A"
+    }
+   ]
+  }
+ ],
+ "webId": "testuser"
+}
